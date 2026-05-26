@@ -22,7 +22,7 @@ See [RESULTS.md](RESULTS.md) for the full written results.
 
 ## Key finding
 
-The dominant clock CpG — **cg16867657** in the *ELOVL2* gene — carries the largest positive coefficient (β = +52.6), consistent with it being the single most age-correlated CpG site in the human genome. No significant epigenetic age acceleration was detected in RA patients using the Hannum-style clock, motivating future analysis with mortality-trained clocks (PhenoAge, GrimAge).
+The dominant clock CpG — **cg16867657** in the *ELOVL2* gene - carries the largest positive coefficient (β = +52.6), consistent with it being the single most age-correlated CpG site in the human genome. No significant epigenetic age acceleration was detected in RA patients using the Hannum-style clock, motivating future analysis with mortality-trained clocks (PhenoAge, GrimAge).
 
 ## Project structure
 
