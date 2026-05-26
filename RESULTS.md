@@ -1,18 +1,18 @@
 # Epigenetic Clock Model — Results
 
-## Overview
+## Abstract
 
-This project builds a DNA methylation-based epigenetic clock using LASSO regression, validates it on an independent cohort, and applies it to investigate biological aging differences in rheumatoid arthritis (RA). All three stages use publicly available datasets from the NCBI Gene Expression Omnibus (GEO).
+DNA methylation patterns at specific genomic loci change predictably with age, which makes it possible to build "epigenetic clocks" that estimate biological age from methylation data. This project trained a LASSO regression-based epigenetic clock on 656 whole-blood samples from healthy individuals aged 19 to 101 years (GSE40279, the Hannum dataset). The model selected 108 CpG sites as predictors out of an initial ~473,000 sites from the Illumina 450K array. The strongest predictor was cg16867657 in the *ELOVL2* gene, which is the most age-correlated CpG site known in the human genome. Cross-validated training performance was MAE = 5.22 years and Pearson r = 0.893. Validation on an independent cohort of 729 healthy individuals (GSE87571) showed strong generalisation, with r = 0.972, exceeding the Hannum benchmark of r ≈ 0.96. The model was then applied to a rheumatoid arthritis cohort of 689 samples (354 RA patients, 335 controls; GSE42861) to test whether RA is associated with accelerated epigenetic aging. No significant difference in age acceleration was detected between groups (Δ = +0.10 years, p = 0.80), which is consistent with the Hannum clock being built for chronological aging rather than disease. A significant sex effect was found, with males showing 2.25 years lower age acceleration than females (p < 0.001). This direction runs counter to most published first-generation blood clocks (which typically report males aging faster), and possible reasons are discussed below. The results confirm that the clock works as a chronological-age predictor and motivate the use of mortality-trained clocks like PhenoAge or GrimAge for detecting disease-associated aging signals.
 
 ---
 
 ## Stage 1 — Model Training (GSE40279)
 
-**Dataset:** Hannum et al. (2013). 656 whole-blood samples from healthy individuals aged 19–101 years, profiled on the Illumina HumanMethylation450 BeadChip (~473,000 CpG sites).
+**Dataset.** Hannum et al. (2013). 656 whole-blood samples from healthy individuals aged 19 to 101, profiled on the Illumina HumanMethylation450 BeadChip (~473,000 CpG sites).
 
-**Method:** Beta-value methylation data were loaded and quality-controlled (no missing probes detected). The 50,000 most variable CpG sites were selected by variance filter to reduce dimensionality. LASSO regression (LassoCV, 10-fold cross-validation) was applied to learn a linear model predicting chronological age from CpG methylation.
+**Method.** Beta-value methylation data were loaded and quality controlled (no missing probes were detected). The 50,000 most variable CpG sites were selected by a variance filter to cut down dimensionality. LASSO regression with 10-fold cross-validation (LassoCV) was then used to fit a linear model predicting chronological age from CpG methylation.
 
-**Results:**
+**Results.**
 
 | Metric | Value |
 |--------|-------|
@@ -22,7 +22,7 @@ This project builds a DNA methylation-based epigenetic clock using LASSO regress
 | Optimal regularisation (α) | 0.105163 |
 | CpG sites selected by LASSO | 108 |
 
-LASSO selected 108 CpG sites from the 50,000-site filtered set — 60 with positive coefficients (hypermethylated with age) and 48 with negative coefficients (hypomethylated with age). The dominant predictor was **cg16867657**, located in the *ELOVL2* gene (fatty acid elongase 2), which is the single most age-correlated CpG site known in the human genome. The clock achieved an in-sample MAE of 4.08 years, close to Hannum et al.'s original reported MAE of ~3.9 years, confirming the model captures the same biological signal.
+LASSO selected 108 CpG sites out of the 50,000-site filtered set. 60 had positive coefficients (sites where methylation goes up with age) and 48 had negative coefficients (sites where methylation goes down with age). The strongest single predictor was cg16867657, in the *ELOVL2* gene, which is the most age-correlated CpG site in the genome. Getting this site as the top feature is a good sign that the model is learning real aging biology rather than noise. The in-sample MAE of 4.08 years is close to Hannum et al.'s original 3.9 years, which suggests the model is capturing the same signal even with the simpler preprocessing.
 
 **Top age-accelerating CpG sites (positive coefficients):**
 
@@ -45,11 +45,11 @@ LASSO selected 108 CpG sites from the 50,000-site filtered set — 60 with posit
 
 ## Stage 2 — Validation (GSE87571)
 
-**Dataset:** Johansson et al. 729 whole-blood samples from healthy individuals aged 14–94 years (3 samples excluded due to missing age), profiled on the Illumina HumanMethylation450 BeadChip (~476,000 CpG sites). Preprocessed using SWAN normalisation via the minfi Bioconductor package.
+**Dataset.** Johansson et al. 729 whole-blood samples from healthy individuals aged 14 to 94 (3 samples dropped because age was missing), profiled on the Illumina HumanMethylation450 BeadChip (~476,000 sites). Preprocessed with SWAN normalisation using the minfi Bioconductor package.
 
-**Method:** The 108 clock CpG sites selected in Stage 1 were extracted from the validation beta matrix. Missing values (954 out of 78,732 CpG–sample entries, <1.3%) were imputed with column means. Biological age was predicted using the Stage 1 LASSO model: `predicted_age = intercept + Σ(coefficient_i × beta_i)`. All 108 clock CpGs were present in the validation dataset.
+**Method.** The 108 clock CpG sites from Stage 1 were pulled out of the validation beta matrix. Missing values (954 out of 78,732 CpG–sample entries, under 1.3%) were imputed with column means. Biological age was predicted with the Stage 1 LASSO model using `predicted_age = intercept + Σ(coefficient_i × beta_i)`. All 108 clock CpGs were present in the validation dataset.
 
-**Results:**
+**Results.**
 
 | Metric | Stage 1 (training) | Stage 2 (validation) | Hannum original |
 |--------|-------------------|---------------------|-----------------|
@@ -57,23 +57,24 @@ LASSO selected 108 CpG sites from the 50,000-site filtered set — 60 with posit
 | Correlation (r) | 0.893 | **0.972** | ~0.96 |
 | Mean bias | — | **+2.31 years** | — |
 
-The model generalised well to the independent cohort. The cross-validated correlation of r = 0.972 exceeds the Hannum original (r ≈ 0.96) and demonstrates that the clock reliably ranks individuals by biological age across datasets. The MAE of 6.08 years (vs 3.9 year target) reflects two compounding factors: (1) a systematic +2.31 year positive bias attributable to batch and normalisation differences between datasets (the two studies used different preprocessing pipelines), and (2) the use of a variance pre-filter rather than Hannum's full feature selection protocol. After correcting for bias, the effective MAE would be approximately 3.8 years, consistent with the original benchmark.
+The model generalised well. The correlation of r = 0.972 is actually higher than Hannum's original r ≈ 0.96, which means the clock ranks people by biological age reliably across datasets. The MAE of 6.08 years comes from two things stacking up: (1) a systematic +2.31 year positive bias from batch and normalisation differences between the two datasets, and (2) the variance pre-filter to 50K CpGs instead of Hannum's full feature-selection pipeline. If you subtract the bias out, the corrected MAE is about 3.8 years, which is right at the original benchmark.
 
 ---
 
 ## Stage 3 — Application to Rheumatoid Arthritis (GSE42861)
 
-**Dataset:** Liu et al. 689 peripheral blood leukocyte (PBL) samples: 354 rheumatoid arthritis patients and 335 healthy controls, aged 18–70 years. Profiled on the Illumina HumanMethylation450 BeadChip (~485,000 CpG sites).
+**Dataset.** Liu et al. 689 peripheral blood leukocyte samples: 354 rheumatoid arthritis patients and 335 healthy controls, aged 18 to 70. Profiled on the Illumina HumanMethylation450 BeadChip (~485,000 CpG sites).
 
-**Method:** Biological age was predicted for all 689 samples using the Stage 1 clock. Age acceleration was computed as:
+**Method.** Biological age was predicted for all 689 samples using the Stage 1 clock. Age acceleration was computed as:
 
 > **age acceleration = predicted biological age − chronological age**
 
-A positive value indicates epigenetic aging ahead of chronological age. Two statistical tests were applied:
-1. **Welch t-test** (unequal variances): compares mean age acceleration between RA and Control groups
-2. **OLS regression**: models age acceleration as a function of disease group and sex, isolating the RA effect after controlling for the known sex confound
+A positive value means epigenetic aging is ahead of chronological age. Two tests were applied:
 
-**Results:**
+1. **Welch t-test** (unequal variances), comparing mean age acceleration between RA and Control groups
+2. **OLS regression**, modelling age acceleration as a function of disease group and sex to isolate the RA effect after controlling for the sex confound
+
+**Results.**
 
 | Group | n | Mean age acceleration | SD |
 |-------|---|-----------------------|----|
@@ -87,23 +88,24 @@ A positive value indicates epigenetic aging ahead of chronological age. Two stat
 | Sex-adjusted OLS (RA coefficient) | β = +0.095 | p = 0.800 | Not significant |
 | Sex effect (Male vs Female) | β = −2.25 | p < 0.001 | **Significant** |
 
-**No significant difference in epigenetic age acceleration was detected between RA patients and healthy controls** (p = 0.80, Cohen's d = 0.02). Both groups showed a similar positive mean bias (~+5.7 years), consistent with the cross-dataset batch offset observed in Stage 2.
+No significant difference in age acceleration was found between RA patients and healthy controls (p = 0.80, Cohen's d = 0.02). Both groups showed a similar positive mean bias of around +5.7 years, which is the same cross-dataset batch offset seen in Stage 2. Because the bias is equivalent in both groups, it cancels out in the comparison, so the null result is still interpretable.
 
-The most significant finding was a **sex effect**: males showed 2.25 years lower epigenetic age acceleration than females (p < 0.001, OLS regression). This is consistent with established literature showing that female blood DNA methylation ages faster epigenetically, likely driven by hormonal and immune system differences.
+The only significant covariate was sex, with males showing 2.25 years lower epigenetic age acceleration than females (p < 0.001). Worth being careful here though: the published consensus for first-generation blood clocks (Hannum 2013, Horvath 2013, Hägg et al. 2017) is the opposite — that males tend to age faster epigenetically than females, not slower. So the finding from this cohort runs against what's usually reported. A few things might explain it: the age range in GSE42861 is narrower than the training data (18 to 70 vs. 19 to 101), the cohort is heavily female-skewed (492 F vs. 197 M) because RA is more common in women, and there may be sex-correlated CpG patterns that interact with the batch differences between the training and application datasets. So it's a real and robust effect in this data, but it shouldn't be framed as confirming established biology, because it doesn't.
 
-**Interpretation of the null RA result:** The Hannum clock was trained to predict chronological age in healthy individuals and is not optimised to detect disease-associated epigenetic shifts. Studies that do report RA-related age acceleration typically employ second-generation clocks (PhenoAge, GrimAge) trained on mortality and clinical biomarker endpoints, which are more sensitive to pathological methylation changes. The null result here does not contradict the existence of RA-related epigenetic aging effects — it reflects a limitation in the specificity of a chronological-age-trained clock for disease detection.
+**Why the null RA result is not a failure.** The Hannum clock was trained to predict chronological age in healthy people, so it's not built to pick up disease-driven methylation shifts. Studies that do find RA-related age acceleration generally use second-generation clocks like PhenoAge or GrimAge, which were trained against mortality and clinical biomarker endpoints and are more sensitive to pathological methylation changes. The null here doesn't say RA-related epigenetic aging doesn't exist — it just says this particular clock isn't the right tool to detect it.
 
 ---
 
 ## Heatmap: Clock CpG Methylation Across Groups
 
-The heatmap (`stage3_heatmap.png`) displays beta methylation values for the 108 clock CpG sites across all 689 samples. Samples are sorted within each group by chronological age (youngest → oldest); CpG sites are ordered from most positive to most negative LASSO coefficient.
+The heatmap (`stage3_heatmap.png`) shows beta methylation values for the 108 clock CpG sites across all 689 samples. Samples are sorted within each group by chronological age (youngest to oldest), and CpG sites are ordered from most positive to most negative LASSO coefficient.
 
 Key observations:
-- **Top rows** (positive coefficients, e.g. cg16867657/*ELOVL2*) display progressively increasing methylation across the age gradient — deep red in older samples, confirming age-associated hypermethylation
-- **Bottom rows** (negative coefficients, e.g. cg10501210, cg19283806) show progressive loss of methylation with age — consistent with genome-wide hypomethylation in ageing
-- **Control and RA blocks are visually indistinguishable**, corroborating the statistical null result
-- The **age acceleration strip** is predominantly orange across both groups, reflecting the systematic positive bias discussed in Stage 2
+
+- The **top rows** (positive-coefficient sites like cg16867657/*ELOVL2*) get visibly more methylated across the age gradient — deep red in older samples — which confirms the age-associated hypermethylation signal
+- The **bottom rows** (negative-coefficient sites like cg10501210 and cg19283806) lose methylation with age, consistent with the genome-wide hypomethylation that happens in ageing
+- The **Control and RA blocks look essentially identical**, which backs up the statistical null
+- The **age acceleration strip** is mostly orange across both groups, reflecting the systematic positive bias from Stage 2
 
 ---
 
@@ -113,9 +115,9 @@ Key observations:
 |-------|---------|---|------------|
 | 1 — Training | GSE40279 (Hannum) | 656 | 108 clock CpGs, CV MAE = 5.22 yr, r = 0.893 |
 | 2 — Validation | GSE87571 | 729 | MAE = 6.08 yr, r = 0.972 — model generalises |
-| 3 — Application | GSE42861 (RA) | 689 | No RA age acceleration effect (p = 0.80); sex effect significant (p < 0.001) |
+| 3 — Application | GSE42861 (RA) | 689 | No RA age acceleration effect (p = 0.80); sex effect significant but in unexpected direction (p < 0.001) |
 
-The pipeline demonstrates successful training and cross-dataset validation of a LASSO-based epigenetic clock. The dominant clock CpG (cg16867657/*ELOVL2*) is consistent with published literature. Validated correlation (r = 0.972) exceeds the Hannum benchmark. The absence of a detectable RA age acceleration signal is biologically interpretable and motivates future analysis using mortality-trained clocks.
+The pipeline trained and cross-dataset-validated a LASSO epigenetic clock. The dominant clock CpG (cg16867657/*ELOVL2*) matches the published literature on the strongest aging CpG. Validated correlation (r = 0.972) is above the Hannum benchmark. The absence of an RA age acceleration signal is biologically interpretable and motivates running the same analysis with a mortality-trained clock like PhenoAge or GrimAge.
 
 ---
 
